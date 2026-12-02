@@ -152,6 +152,15 @@ impl Decoder {
             frame.linesize.push(linesizes[1]);
 
             frames.push(frame);
+        } else if pixfmt == AVPixelFormat::AV_PIX_FMT_YUV444P as c_int {
+            for i in 0..3 {
+                frame
+                    .data
+                    .push(from_raw_parts(datas[i], (linesizes[i] * height) as usize).to_vec());
+                frame.linesize.push(linesizes[i]);
+            }
+
+            frames.push(frame);
         } else {
             error!("unsupported pixfmt {}", pixfmt as i32);
         }

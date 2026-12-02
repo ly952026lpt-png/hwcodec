@@ -192,11 +192,14 @@ private:
         goto _exit;
       }
 
-      if (hwaccel_) {
-        if (!frame_->hw_frames_ctx) {
-          LOG_ERROR(std::string("hw_frames_ctx is NULL"));
-          goto _exit;
-        }
+      if (hwaccel_ && !frame_->hw_frames_ctx &&
+          frame_->format != AV_PIX_FMT_YUV444P) {
+        LOG_ERROR(std::string("hw_frames_ctx is NULL"));
+        goto _exit;
+      }
+      // The devices decode 4:2:0 only; libavcodec decodes a 4:4:4 stream in
+      // software and hands over an ordinary frame.
+      if (hwaccel_ && frame_->hw_frames_ctx) {
         if ((sw_frame_->width != 0 || sw_frame_->height != 0) &&
             (sw_frame_->width != frame_->width ||
              sw_frame_->height != frame_->height)) {

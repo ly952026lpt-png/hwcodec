@@ -33,6 +33,9 @@ static int calculate_offset_length(int pix_fmt, int height, const int *linesize,
     offset[0] = linesize[0] * height;
     *length = offset[0] + linesize[1] * height / 2;
     break;
+  case AV_PIX_FMT_BGRA:
+    *length = linesize[0] * height;
+    break;
   default:
     LOG_ERROR(std::string("unsupported pixfmt") + std::to_string(pix_fmt));
     return -1;
@@ -240,6 +243,13 @@ public:
     util_encode::set_gpu(c_->priv_data, name_, gpu_);
     util_encode::force_hw(c_->priv_data, name_);
     util_encode::set_others(c_->priv_data, name_);
+    if (pixfmt_ == AV_PIX_FMT_BGRA && name_.find("nvenc") != std::string::npos) {
+      // nvenc converts packed RGB itself, to 4:2:0 unless told otherwise
+      if ((ret = av_opt_set(c_->priv_data, "rgb_mode", "yuv444", 0)) < 0) {
+        LOG_ERROR(std::string("nvenc set opt rgb_mode yuv444 failed, ret = ") + av_err2str(ret));
+        return false;
+      }
+    }
     if (name_.find("mediacodec") != std::string::npos) {
       if (mc_name_.length() > 0) {
         LOG_INFO(std::string("mediacodec codec_name: ") + mc_name_);
@@ -395,6 +405,15 @@ private:
       frame->data[0] = data;
       frame->data[1] = data + offset[0];
       frame->data[2] = data + offset[1];
+      break;
+    case AV_PIX_FMT_BGRA:
+      if (data_length < frame->height * frame->linesize[0]) {
+        LOG_ERROR(std::string("fill_frame: BGRA data length error. data_length:") +
+                  std::to_string(data_length) +
+                  ", linesize[0]:" + std::to_string(frame->linesize[0]));
+        return -1;
+      }
+      frame->data[0] = data;
       break;
     default:
       LOG_ERROR(std::string("fill_frame: unsupported format, ") +
